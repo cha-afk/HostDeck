@@ -65,12 +65,23 @@ if [ -n "$missing" ]; then echo "error: libraries missing from the app: $missing
 if otool -l "$APP/Contents/MacOS/HostDeck" | grep -A2 LC_RPATH | grep -E 'path (/usr/local|/opt/homebrew|/Users)'; then
     echo "error: the app still has a build-machine rpath (above)" >&2; exit 1
 fi
-# Apple's notarization needs a secure timestamp on every signed file; local ad-hoc builds skip it.
-if [ -n "${SIGN_ID:-}" ]; then TS=--timestamp; else TS=--timestamp=none; fi
-find "$FW" -name '*.dylib' -exec codesign --force "$TS" --options runtime --sign "${SIGN_ID:--}" {} \;
-
-# Ad-hoc signature for local use. For public release sign with a Developer ID and notarize (see README).
-# Hardened runtime only with a real Developer ID: with ad-hoc signing it refuses to load the bundled libraries.
-if [ -n "${SIGN_ID:-}" ]; then RUNTIME=(--options runtime); else RUNTIME=(); fi
-codesign --force "$TS" --sign "${SIGN_ID:--}" ${RUNTIME[@]+"${RUNTIME[@]}"} "$APP"
+# Signing: a Developer ID (SIGN_ID) for public notarized releases; otherwise the fixed local certificate
+# from scripts/make-signing-cert.sh if it exists (so Keychain "Always Allow" survives rebuilds); else ad-hoc.
+LOCAL="$HOME/.hostdeck-signing"
+if [ -n "${SIGN_ID:-}" ]; then
+    TS=--timestamp; RUNTIME=(--options runtime); ID="$SIGN_ID"
+else
+    TS=--timestamp=none; RUNTIME=(); ID=-
+    if [ -f "$LOCAL/signing.keychain-db" ]; then
+        security unlock-keychain -p "$(cat "$LOCAL/password")" "$LOCAL/signing.keychain-db"
+        # codesign only finds identities in the search list: add the signing keychain for this run, then restore.
+        OLD_KCS=$(security list-keychains -d user | tr -d '"')
+        trap 'security list-keychains -d user -s $OLD_KCS' EXIT
+        security list-keychains -d user -s $OLD_KCS "$LOCAL/signing.keychain-db"
+        ID=$(cat "$LOCAL/sha1")
+    fi
+fi
+# Hardened runtime only with a real Developer ID: without a team ID it refuses to load the bundled libraries.
+find "$FW" -name '*.dylib' -exec codesign --force "$TS" ${RUNTIME[@]+"${RUNTIME[@]}"} --sign "$ID" {} \;
+codesign --force "$TS" --sign "$ID" ${RUNTIME[@]+"${RUNTIME[@]}"} "$APP"
 echo "Built $APP"

@@ -18,6 +18,13 @@ enum Keychain {
         return String(data: data, encoding: .utf8)
     }
 
+    /// Whether a password is saved, without reading it (reading the secret is what makes macOS ask).
+    static func has(_ id: String) -> Bool {
+        var q = query(id)
+        q[kSecReturnAttributes as String] = true
+        return SecItemCopyMatching(q as CFDictionary, nil) == errSecSuccess
+    }
+
     @discardableResult
     static func set(_ password: String, for id: String) -> Bool {
         SecItemDelete(query(id) as CFDictionary)

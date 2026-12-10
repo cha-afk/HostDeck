@@ -18,6 +18,12 @@ The technical details behind the [README](../README.md): how sessions run, where
 - **Settings:** the app's normal preferences (`app.hostdeck.HostDeck`).
 - **Trusted RDP certificates:** FreeRDP keeps them in `~/.config/freerdp`.
 
+## Keychain prompts and signing
+
+macOS remembers "Always Allow" for the app's code signature. An ad-hoc signed build gets a new signature every build, so after each update every saved password asks for the login password again. Run `scripts/make-signing-cert.sh` once: it makes a self-signed "HostDeck Local Signing" certificate in `~/.hostdeck-signing`, and `scripts/bundle.sh` signs with it from then on. The app keeps the same identity across builds, so "Always Allow" sticks. Back up `identity.p12` and `password` from that folder; releases must always be signed with the same certificate.
+
+HostDeck only reads a password when it's about to use it. Checking whether one is saved doesn't touch the secret, so it never asks.
+
 ## Saved SSH passwords
 
 ssh is started with `SSH_ASKPASS` pointing at the HostDeck binary. When ssh asks for a password, the binary reads it from the Keychain and prints it. With a saved password the session uses `StrictHostKeyChecking=accept-new` (a new host is trusted on first use, a changed host key is still refused) and only one password try, so a wrong saved password can't lock the account.

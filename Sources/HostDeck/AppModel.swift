@@ -174,7 +174,7 @@ final class AppModel: ObservableObject {
         case .terminal(let exe, var args):
             var env = Terminal.getEnvironmentVariables(termName: "xterm-256color")
             for k in ["PATH", "SSH_AUTH_SOCK"] { if let v = ProcessInfo.processInfo.environment[k] { env.append("\(k)=\(v)") } }
-            if let who, who.hasSavedPassword, Keychain.password(for: who.id.uuidString) != nil, let me = Bundle.main.executablePath {
+            if let who, who.hasSavedPassword, Keychain.has(who.id.uuidString), let me = Bundle.main.executablePath {
                 env += ["SSH_ASKPASS=\(me)", "SSH_ASKPASS_REQUIRE=force", "HOSTDECK_ASKPASS_ID=\(who.id.uuidString)"]
                 // askpass cannot answer the "trust this host?" question, so trust on first use; a CHANGED host key is still refused.
                 // One try only, so a wrong saved password cannot lock the account.
