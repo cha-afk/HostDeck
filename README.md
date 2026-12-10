@@ -35,24 +35,24 @@ HostDeck saves **the server once, with all its users**. One click on **Connect a
 <tr>
 <td width="50%" valign="top">
 <img src="docs/images/editor.jpg" alt="The host editor with three users, tags and a colour">
-<h3>One server, every user</h3>
+<h4>One server, every user</h4>
 Add as many users as you need. Passwords are saved encrypted on your Mac, and macOS never interrupts you for them. Colours and tags keep production apart from test.
 </td>
 <td width="50%" valign="top">
-<img src="docs/images/palette.jpg" alt="The ⌘K palette finding every host and user that matches deploy">
-<h3>⌘K to connect</h3>
+<img src="docs/images/palette.jpg" alt="The ⌘K palette listing every host and user that matches deploy">
+<h4>⌘K to connect</h4>
 Type part of a name, user, tag or address and press Return. Type <code>root@10.0.0.5</code> to connect somewhere new without saving it.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
 <img src="docs/images/settings-display.jpg" alt="Remote Desktop display settings">
-<h3>Remote Desktop built in</h3>
+<h4>Remote Desktop built in</h4>
 Windows opens in a HostDeck tab and resizes with the window. Pick a fixed resolution, a sharp Retina picture and the colour quality.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/settings-experience.jpg" alt="Remote Desktop speed presets and visual effects">
-<h3>Fast on any network</h3>
+<h4>Fast on any network</h4>
 <b>Fastest</b>, <b>Balanced</b> or <b>Best looking</b> in one click. If the connection drops, HostDeck reconnects by itself to the same session.
 </td>
 </tr>
