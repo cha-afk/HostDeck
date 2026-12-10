@@ -69,7 +69,7 @@ final class AppModel: ObservableObject {
     }
 
     func delete(_ host: RemoteHost) {
-        host.identities.forEach { Keychain.delete($0.id.uuidString) }
+        host.identities.forEach { SavedPasswords.delete($0.id.uuidString) }
         hosts.removeAll { $0.id == host.id }
         save()
     }
@@ -130,7 +130,7 @@ final class AppModel: ObservableObject {
         if host.identities.isEmpty { connect(host, nil) } else { host.identities.forEach { connect(host, $0) } }
     }
 
-    /// `password` skips the Keychain, for a retry after Windows refused the saved one.
+    /// `password` skips the saved one, for a retry after Windows refused the saved one.
     func connect(_ host: RemoteHost, _ who: Identity?, password typed: String? = nil) {
         let plan: LaunchPlan
         do { plan = try Launcher.plan(host, who) } catch {
@@ -174,7 +174,7 @@ final class AppModel: ObservableObject {
         case .terminal(let exe, var args):
             var env = Terminal.getEnvironmentVariables(termName: "xterm-256color")
             for k in ["PATH", "SSH_AUTH_SOCK"] { if let v = ProcessInfo.processInfo.environment[k] { env.append("\(k)=\(v)") } }
-            if let who, who.hasSavedPassword, Keychain.has(who.id.uuidString), let me = Bundle.main.executablePath {
+            if let who, who.hasSavedPassword, SavedPasswords.has(who.id.uuidString), let me = Bundle.main.executablePath {
                 env += ["SSH_ASKPASS=\(me)", "SSH_ASKPASS_REQUIRE=force", "HOSTDECK_ASKPASS_ID=\(who.id.uuidString)"]
                 // askpass cannot answer the "trust this host?" question, so trust on first use; a CHANGED host key is still refused.
                 // One try only, so a wrong saved password cannot lock the account.
@@ -201,12 +201,12 @@ final class AppModel: ObservableObject {
 
     /// Saved password, or ask for one. nil = the user cancelled. A `reason` always asks, to replace a refused password.
     private func rdpPassword(_ host: RemoteHost, _ who: Identity?, reason: String? = nil) -> String? {
-        if reason == nil, let who, who.hasSavedPassword, let pw = Keychain.password(for: who.id.uuidString) { return pw }
+        if reason == nil, let who, who.hasSavedPassword, let pw = SavedPasswords.password(for: who.id.uuidString) { return pw }
         let alert = NSAlert()
         alert.messageText = "Password for \(who?.username.isEmpty == false ? who!.username : "this PC")"
         alert.informativeText = reason ?? "\(host.displayName) (\(host.address))"
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
-        let remember = NSButton(checkboxWithTitle: "Save in Keychain", target: nil, action: nil)
+        let remember = NSButton(checkboxWithTitle: "Save password", target: nil, action: nil)
         remember.state = .on
         let stack = NSStackView(views: [field, remember])
         stack.orientation = .vertical; stack.alignment = .leading
@@ -217,7 +217,7 @@ final class AppModel: ObservableObject {
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn else { return nil }
         let pw = field.stringValue
-        if remember.state == .on, !pw.isEmpty, let who, Keychain.set(pw, for: who.id.uuidString),
+        if remember.state == .on, !pw.isEmpty, let who, SavedPasswords.set(pw, for: who.id.uuidString),
            let h = hosts.firstIndex(where: { $0.id == host.id }), let i = hosts[h].identities.firstIndex(where: { $0.id == who.id }) {
             hosts[h].identities[i].hasSavedPassword = true
             save()

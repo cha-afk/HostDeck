@@ -14,19 +14,21 @@ The technical details behind the [README](../README.md): how sessions run, where
 ## Where your data lives
 
 - **Hosts:** `~/Library/Application Support/HostDeck/hosts.json`. No passwords in it. If the file can't be read, it's set aside (renamed) instead of being overwritten.
-- **Passwords:** the macOS Keychain, one item per user.
+- **Passwords:** `~/Library/Application Support/HostDeck/passwords.vault`, encrypted with AES-256-GCM, readable only by you (file mode 600). Its random key is one Keychain item, "HostDeck Vault", which HostDeck creates itself. If the file can't be decrypted, it's set aside, never overwritten.
 - **Settings:** the app's normal preferences (`app.hostdeck.HostDeck`).
 - **Trusted RDP certificates:** FreeRDP keeps them in `~/.config/freerdp`.
 
-## Keychain prompts and signing
+## Why passwords aren't Keychain items
 
-macOS remembers "Always Allow" for the app's code signature. An ad-hoc signed build gets a new signature every build, so after each update every saved password asks for the login password again. Run `scripts/make-signing-cert.sh` once: it makes a self-signed "HostDeck Local Signing" certificate in `~/.hostdeck-signing`, and `scripts/bundle.sh` signs with it from then on. The app keeps the same identity across builds, so "Always Allow" sticks. Back up `identity.p12` and `password` from that folder; releases must always be signed with the same certificate.
+macOS asks for your login password whenever an app reads a Keychain item it didn't create, and an ad-hoc signed build counts as a new app after every update. With one item per user, that meant a prompt per user after each update. So HostDeck keeps all passwords in its own encrypted file and stores only the file's key in the Keychain: one item the app creates itself, which it can read without asking.
 
-HostDeck only reads a password when it's about to use it. Checking whether one is saved doesn't touch the secret, so it never asks.
+Passwords saved by older versions are moved into the file the first time they're used (macOS may ask one last time for each), and the old Keychain item is removed. If you click Deny, HostDeck won't try again for that user; it asks you for the password instead.
+
+`scripts/make-signing-cert.sh` makes a self-signed "HostDeck Local Signing" certificate in `~/.hostdeck-signing`, and `scripts/bundle.sh` signs with it, so every build keeps the same identity and the key stays readable without a prompt. Back up `identity.p12` and `password` from that folder. Always sign releases with the same certificate.
 
 ## Saved SSH passwords
 
-ssh is started with `SSH_ASKPASS` pointing at the HostDeck binary. When ssh asks for a password, the binary reads it from the Keychain and prints it. With a saved password the session uses `StrictHostKeyChecking=accept-new` (a new host is trusted on first use, a changed host key is still refused) and only one password try, so a wrong saved password can't lock the account.
+ssh is started with `SSH_ASKPASS` pointing at the HostDeck binary. When ssh asks for a password, the binary reads it from the password file and prints it. With a saved password the session uses `StrictHostKeyChecking=accept-new` (a new host is trusted on first use, a changed host key is still refused) and only one password try, so a wrong saved password can't lock the account.
 
 ## Input safety
 
@@ -73,7 +75,7 @@ The stock sample server has no clipboard or display-control channel. Apply `scri
 
 ```
 Sources/HostDeckCore   model, launch commands, quick-connect, ssh-config and .rdp parsers (tested)
-Sources/HostDeck       SwiftUI app, Keychain, terminal and RDP tabs, settings, lock
+Sources/HostDeck       SwiftUI app, saved passwords, terminal and RDP tabs, settings, lock
 Sources/RDPBridge      C wrapper around FreeRDP
 scripts/bundle.sh      builds dist/HostDeck.app and copies FreeRDP, OpenSSL and jansson into it
 scripts/release.sh     Developer ID signing, notarization, DMG

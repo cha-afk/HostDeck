@@ -4,7 +4,7 @@ import HostDeckCore
 struct HostEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var host: RemoteHost
-    /// Typed passwords, by identity id. Written to the Keychain on save only.
+    /// Typed passwords, by identity id. Saved (encrypted) on save only.
     @State private var passwords: [UUID: String] = [:]
     @State private var portText: String
     /// Users removed in this sheet; their saved passwords go only when Save is pressed.
@@ -83,7 +83,7 @@ struct HostEditor: View {
                                 SecureField("Password", text: binding(for: who), prompt: Text(who.hasSavedPassword ? "Saved, type to change" : "Optional"))
                                     .labelsHidden()
                                 if who.hasSavedPassword && (passwords[who.id] ?? "").isEmpty {
-                                    Label("Saved in Keychain", systemImage: "lock.fill")
+                                    Label("Saved", systemImage: "lock.fill")
                                         .font(.caption.weight(.medium)).foregroundStyle(Theme.accent)
                                         .padding(.horizontal, 8).padding(.vertical, 3)
                                         .background(Capsule().fill(Theme.accent.opacity(0.12)))
@@ -102,7 +102,7 @@ struct HostEditor: View {
                         Text("Several users at once on RDP needs Windows Server with Remote Desktop Services. Windows 10/11 allows one session.")
                             .foregroundStyle(Theme.color(.vnc))
                     } else if host.proto.isTerminal {
-                        Text("Leave the password empty to use your SSH key or agent. Passwords are kept in the macOS Keychain.")
+                        Text("Leave the password empty to use your SSH key or agent. Saved passwords are stored encrypted on this Mac.")
                     } else if host.proto == .rdp {
                         Text("Use DOMAIN\\user for domain accounts. Leave the password empty to be asked when connecting.")
                     }
@@ -155,15 +155,15 @@ struct HostEditor: View {
         let blanks = host.identities.map(\.id).filter { id in !cleaned.identities.contains { $0.id == id } }
         host = cleaned
         host.port = port
-        (removed + blanks).forEach { Keychain.delete($0.uuidString) }
+        (removed + blanks).forEach { SavedPasswords.delete($0.uuidString) }
         for i in host.identities.indices {
             let id = host.identities[i].id
             if !host.proto.savesPassword, host.identities[i].hasSavedPassword {
-                Keychain.delete(id.uuidString)  // Screen Sharing keeps its own passwords
+                SavedPasswords.delete(id.uuidString)  // Screen Sharing keeps its own passwords
                 host.identities[i].hasSavedPassword = false
             }
             if let pw = passwords[id], !pw.isEmpty, host.proto.savesPassword {
-                if Keychain.set(pw, for: id.uuidString) { host.identities[i].hasSavedPassword = true }
+                if SavedPasswords.set(pw, for: id.uuidString) { host.identities[i].hasSavedPassword = true }
             }
         }
         onSave(host)

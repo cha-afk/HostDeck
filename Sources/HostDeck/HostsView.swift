@@ -324,8 +324,8 @@ struct HostDetail: View {
 
     private func authText(_ who: Identity) -> String {
         switch host.proto {
-        case .ssh, .sftp: who.hasSavedPassword ? "Password saved in Keychain" : "SSH key or agent, asks for a password if needed"
-        case .rdp: who.hasSavedPassword ? "Password saved in Keychain" : "Asks for the password when connecting"
+        case .ssh, .sftp: who.hasSavedPassword ? "Password saved" : "SSH key or agent, asks for a password if needed"
+        case .rdp: who.hasSavedPassword ? "Password saved" : "Asks for the password when connecting"
         case .vnc: "Screen Sharing asks for the password"
         }
     }

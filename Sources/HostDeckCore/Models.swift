@@ -8,7 +8,7 @@ public enum Proto: String, Codable, CaseIterable, Identifiable {
     }
     /// True when the session runs inside our own terminal tab.
     public var isTerminal: Bool { self == .ssh || self == .sftp }
-    /// True when HostDeck can use a password saved in the Keychain (VNC: Screen Sharing keeps its own).
+    /// True when HostDeck can use a password saved by HostDeck (VNC: Screen Sharing keeps its own).
     public var savesPassword: Bool { self != .vnc }
 }
 
@@ -16,7 +16,7 @@ public enum Proto: String, Codable, CaseIterable, Identifiable {
 public struct Identity: Codable, Identifiable, Hashable {
     public var id = UUID()
     public var username: String
-    /// Password lives in the Keychain under `id`, never in hosts.json.
+    /// Password lives in HostDeck's encrypted password file under `id`, never in hosts.json.
     public var hasSavedPassword = false
     public init(username: String) { self.username = username }
 }

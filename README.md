@@ -13,7 +13,7 @@ Save a server once with every account you use on it, then open them all with one
 
 ### [⬇&nbsp; Download for Mac](https://github.com/cha-afk/HostDeck/releases/latest/download/HostDeck-0.1.0.dmg)
 
-<sub>Free and open source &nbsp;·&nbsp; No account &nbsp;·&nbsp; No tracking &nbsp;·&nbsp; Passwords stay in your Keychain</sub>
+<sub>Free and open source &nbsp;·&nbsp; No account &nbsp;·&nbsp; No tracking &nbsp;·&nbsp; Passwords stay encrypted on your Mac</sub>
 
 </div>
 
@@ -36,7 +36,7 @@ HostDeck saves **the server once, with all its users**. One click on **Connect a
 <td width="50%" valign="top">
 <img src="docs/images/editor.jpg" alt="The host editor with three users, tags and a colour">
 <h3>One server, every user</h3>
-Add as many users as you need. Each password goes into the macOS Keychain, never into a file. Colours and tags keep production apart from test.
+Add as many users as you need. Passwords are saved encrypted on your Mac, and macOS never interrupts you for them. Colours and tags keep production apart from test.
 </td>
 <td width="50%" valign="top">
 <img src="docs/images/palette.jpg" alt="The ⌘K palette finding every host and user that matches deploy">
@@ -116,7 +116,7 @@ scripts/bundle.sh && open dist/HostDeck.app
 
 1. Quit HostDeck and move it from Applications to the Bin.
 2. To remove your saved servers, delete `~/Library/Application Support/HostDeck`.
-3. To remove saved passwords, open **Keychain Access**, search for `HostDeck` and delete them.
+3. That folder also holds your saved passwords (encrypted). To remove their key too, open **Keychain Access**, search for `HostDeck Vault` and delete it.
 
 </details>
 
@@ -136,7 +136,7 @@ scripts/bundle.sh && open dist/HostDeck.app
 
 HostDeck has no account and sends nothing about you anywhere. It only connects to the servers you add.
 
-- Passwords are stored in the macOS **Keychain**, never in a file.
+- Passwords are stored **encrypted** (AES-256) in one file on your Mac. Its key is kept in the macOS Keychain.
 - Your server list is one small file on your Mac.
 - Passwords copied from a password manager are never sent to a remote PC.
 
