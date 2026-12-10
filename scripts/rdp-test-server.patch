@@ -1,0 +1,183 @@
+--- server/Sample/sfreerdp.c	2026-12-10 11:49:12
++++ server/Sample/sfreerdp.c	2026-12-10 12:24:46
+@@ -55,7 +55,81 @@
+ #include "sf_audin.h"
+ #include "sf_rdpsnd.h"
+ #include "sf_encomsp.h"
++#include <freerdp/server/cliprdr.h>
++#include <freerdp/server/disp.h>
+ 
++/* HostDeck test additions: text clipboard both ways + display-control layout logging. */
++static CliprdrServerContext* hd_clip = NULL;
++static DispServerContext* hd_disp = NULL;
++
++static UINT hd_client_caps(CliprdrServerContext* c, const CLIPRDR_CAPABILITIES* caps)
++{
++	(void)caps;
++	CLIPRDR_FORMAT fmt = { .formatId = CF_UNICODETEXT, .formatName = NULL };
++	CLIPRDR_FORMAT_LIST list = { 0 };
++	list.common.msgType = CB_FORMAT_LIST;
++	list.numFormats = 1;
++	list.formats = &fmt;
++	return c->ServerFormatList(c, &list);
++}
++static UINT hd_client_format_list(CliprdrServerContext* c, const CLIPRDR_FORMAT_LIST* l)
++{
++	fprintf(stderr, "HOSTDECK-CLIP-LIST: %u formats\n", l->numFormats);
++	CLIPRDR_FORMAT_LIST_RESPONSE r = { 0 };
++	r.common.msgType = CB_FORMAT_LIST_RESPONSE;
++	r.common.msgFlags = CB_RESPONSE_OK;
++	UINT rc = c->ServerFormatListResponse(c, &r);
++	for (UINT32 i = 0; rc == CHANNEL_RC_OK && i < l->numFormats; i++)
++		if (l->formats[i].formatId == CF_UNICODETEXT)
++		{
++			CLIPRDR_FORMAT_DATA_REQUEST q = { 0 };
++			q.common.msgType = CB_FORMAT_DATA_REQUEST;
++			q.requestedFormatId = CF_UNICODETEXT;
++			rc = c->ServerFormatDataRequest(c, &q);
++		}
++	return rc;
++}
++static UINT hd_client_list_response(CliprdrServerContext* c, const CLIPRDR_FORMAT_LIST_RESPONSE* r)
++{
++	(void)c; (void)r;
++	return CHANNEL_RC_OK;
++}
++static UINT hd_client_data_response(CliprdrServerContext* c, const CLIPRDR_FORMAT_DATA_RESPONSE* r)
++{
++	(void)c;
++	const size_t n = r->common.dataLen / sizeof(WCHAR);
++	const WCHAR* w = (const WCHAR*)r->requestedFormatData;
++	char* u = (r->common.msgFlags & CB_RESPONSE_OK) && w ? ConvertWCharNToUtf8Alloc(w, n, NULL) : NULL;
++	fprintf(stderr, "HOSTDECK-CLIP-FROM-CLIENT: len=%u terminated=%d text=[%s]\n", r->common.dataLen,
++	        (n > 0 && w[n - 1] == 0) ? 1 : 0, u ? u : "(fail)");
++	fflush(stderr);
++	free(u);
++	return CHANNEL_RC_OK;
++}
++static UINT hd_client_data_request(CliprdrServerContext* c, const CLIPRDR_FORMAT_DATA_REQUEST* q)
++{
++	size_t len = 0;
++	WCHAR* w = ConvertUtf8ToWCharAlloc("Gr\xc3\xbc\xc3\x9f" "e from server \xe2\x9c\x93\r\nline2", &len);
++	CLIPRDR_FORMAT_DATA_RESPONSE r = { 0 };
++	r.common.msgType = CB_FORMAT_DATA_RESPONSE;
++	r.common.msgFlags = (w && q->requestedFormatId == CF_UNICODETEXT) ? CB_RESPONSE_OK : CB_RESPONSE_FAIL;
++	r.common.dataLen = r.common.msgFlags == CB_RESPONSE_OK ? (UINT32)((len + 1) * sizeof(WCHAR)) : 0;
++	r.requestedFormatData = (const BYTE*)w;
++	UINT rc = c->ServerFormatDataResponse(c, &r);
++	free(w);
++	return rc;
++}
++static UINT hd_disp_layout(DispServerContext* d, const DISPLAY_CONTROL_MONITOR_LAYOUT_PDU* pdu)
++{
++	(void)d;
++	for (UINT32 i = 0; i < pdu->NumMonitors; i++)
++		fprintf(stderr, "HOSTDECK-DISP: %ux%u flags=%u scale=%u device=%u\n", pdu->Monitors[i].Width,
++		        pdu->Monitors[i].Height, pdu->Monitors[i].Flags, pdu->Monitors[i].DesktopScaleFactor,
++		        pdu->Monitors[i].DeviceScaleFactor);
++	fflush(stderr);
++	return CHANNEL_RC_OK;
++}
++
+ #include "sfreerdp.h"
+ #include "sf_udp.h"
+ 
+@@ -794,6 +868,24 @@
+ 			return FALSE;
+ 	}
+ 
++	if (WTSVirtualChannelManagerIsChannelJoined(context->vcm, CLIPRDR_SVC_CHANNEL_NAME))
++	{
++		hd_clip = cliprdr_server_context_new(context->vcm);
++		if (!hd_clip)
++			return FALSE;
++		hd_clip->rdpcontext = &context->_p;
++		hd_clip->autoInitializationSequence = TRUE;
++		hd_clip->useLongFormatNames = TRUE;
++		hd_clip->ClientCapabilities = hd_client_caps;
++		hd_clip->ClientFormatList = hd_client_format_list;
++		hd_clip->ClientFormatListResponse = hd_client_list_response;
++		hd_clip->ClientFormatDataRequest = hd_client_data_request;
++		hd_clip->ClientFormatDataResponse = hd_client_data_response;
++		if (hd_clip->Start(hd_clip) != CHANNEL_RC_OK)
++			return FALSE;
++		fprintf(stderr, "HOSTDECK-CLIP: started\n");
++	}
++
+ 	/* Dynamic Virtual Channels */
+ 	if (!sf_peer_audin_init(context)) /* Audio Input */
+ 		return FALSE;
+@@ -1297,6 +1389,8 @@
+ 
+ 		WINPR_ASSERT(client->CheckFileDescriptor);
+ 		if (client->CheckFileDescriptor(client) != TRUE)
++			break;
++		if (!WTSVirtualChannelManagerCheckFileDescriptorEx(context->vcm, context->activated))
+ 			break;
+ 
+ #if defined(WITH_RDPEUDP_SERVER)
+@@ -1316,6 +1410,19 @@
+ 					break;
+ 
+ 				case DRDYNVC_STATE_READY:
++					if (!hd_disp)
++					{
++						hd_disp = disp_server_context_new(context->vcm);
++						if (hd_disp)
++						{
++							hd_disp->rdpcontext = &context->_p;
++							hd_disp->MaxNumMonitors = 1;
++							hd_disp->MaxMonitorAreaFactorA = 8192;
++							hd_disp->MaxMonitorAreaFactorB = 8192;
++							hd_disp->DispMonitorLayout = hd_disp_layout;
++							fprintf(stderr, "HOSTDECK-DISP: open rc=%u\n", hd_disp->Open(hd_disp));
++						}
++					}
+ 
+ 					/* Here is the correct state to start dynamic virtual channels */
+ 					if (sf_peer_audin_running(context) != context->audin_open)
+--- server/Sample/sf_rdpsnd.c	2026-12-10 12:25:13
++++ server/Sample/sf_rdpsnd.c	2026-12-10 12:25:13
+@@ -24,6 +24,8 @@
+ #include <winpr/assert.h>
+ 
+ #include "sf_rdpsnd.h"
++#include <math.h>
++#include <stdio.h>
+ 
+ #include <freerdp/server/server-common.h>
+ #include <freerdp/log.h>
+@@ -31,9 +33,32 @@
+ 
+ static void sf_peer_rdpsnd_activated(RdpsndServerContext* context)
+ {
+-	WINPR_UNUSED(context);
+ 	WINPR_ASSERT(context);
+ 	WLog_DBG(TAG, "RDPSND Activated");
++	/* HostDeck test: send 0.3 s of a quiet 440 Hz tone as 44.1 kHz stereo PCM. */
++	for (size_t i = 0; i < context->num_server_formats; i++)
++		if (context->server_formats[i].wFormatTag == WAVE_FORMAT_PCM)
++			context->src_format = &context->server_formats[i];
++	int pick = -1;
++	for (UINT16 i = 0; i < context->num_client_formats; i++)
++	{
++		const AUDIO_FORMAT* f = &context->client_formats[i];
++		if (f->wFormatTag == WAVE_FORMAT_PCM && f->nSamplesPerSec == 44100 && f->nChannels == 2 &&
++		    f->wBitsPerSample == 16)
++			pick = i;
++	}
++	fprintf(stderr, "HOSTDECK-SND: client formats=%u pcm44k=%d\n", context->num_client_formats, pick);
++	if (pick < 0)
++		return;
++	UINT rc = context->SelectFormat(context, (UINT16)pick);
++	enum { FRAMES = 13230 };
++	static INT16 buf[FRAMES * 2];
++	for (int n = 0; n < FRAMES; n++)
++		buf[2 * n] = buf[2 * n + 1] = (INT16)(1500.0 * sin(2.0 * 3.14159265 * 440.0 * n / 44100.0));
++	if (rc == CHANNEL_RC_OK)
++		rc = context->SendSamples(context, buf, FRAMES, 0);
++	fprintf(stderr, "HOSTDECK-SND: sent rc=%u\n", rc);
++	fflush(stderr);
+ }
+ 
+ BOOL sf_peer_rdpsnd_init(testPeerContext* context)
