@@ -81,6 +81,14 @@ Windows opens in a HostDeck tab and resizes with the window. Pick a fixed resolu
 
 ## Install
 
+With [Homebrew](https://brew.sh):
+
+```bash
+brew install --cask cha-afk/tap/hostdeck
+```
+
+Or by hand:
+
 1. [Download HostDeck](https://github.com/cha-afk/HostDeck/releases/latest/download/HostDeck-0.1.0.dmg), open it and drag **HostDeck** into **Applications**.
 2. Open it. The first time, macOS says it can't check the app (it isn't signed with a paid Apple developer account yet). Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. Only once.
 3. Click **+ New** to add a server, or press **⌘K** and type `user@host`.
@@ -115,6 +123,8 @@ scripts/bundle.sh && open dist/HostDeck.app
 <details>
 <summary><b>Uninstall</b></summary>
 <br>
+
+If you installed it with Homebrew, `brew uninstall --zap hostdeck` does steps 1 and 2.
 
 1. Quit HostDeck and move it from Applications to the Bin.
 2. To remove your saved servers, delete `~/Library/Application Support/HostDeck`.
