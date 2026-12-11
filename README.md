@@ -17,6 +17,8 @@ Save a server once with every account you use on it, then open them all with one
 
 </div>
 
+<p align="center"><img src="docs/images/demo.gif" alt="Picking a host, then typing deploy in the ⌘K palette to find every matching host and user" width="100%"></p>
+
 <br>
 
 ## Why HostDeck
